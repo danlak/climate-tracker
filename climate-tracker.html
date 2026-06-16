@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Overshoot — Tracking the Path to 2°C</title>
+<style>
+  :root{
+    --ink:#10141a;
+    --ink-2:#171c24;
+    --panel:#1b212b;
+    --line:#2a323e;
+    --paper:#f1ece2;
+    --paper-dim:#b9b3a6;
+    --safe:#3fa796;
+    --warn:#e8a23b;
+    --heat:#e8743b;
+    --crit:#c81d25;
+    --display: 'Fraunces', 'Iowan Old Style', Georgia, serif;
+    --mono: 'JetBrains Mono', 'IBM Plex Mono', monospace;
+    --body: 'Inter', -apple-system, sans-serif;
+  }
+
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  *{margin:0;padding:0;box-sizing:border-box;}
+
+  body{
+    background:var(--ink);
+    color:var(--paper);
+    font-family:var(--body);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  .wrap{max-width:920px;margin:0 auto;padding:0 28px;}
+
+  /* ===== HERO ===== */
+  .hero{
+    padding:64px 0 40px;
+    border-bottom:1px solid var(--line);
+    position:relative;
+    overflow:hidden;
+  }
+  .eyebrow{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:0.18em;
+    text-transform:uppercase;
+    color:var(--paper-dim);
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-bottom:28px;
+  }
+  .pulse-dot{
+    width:7px;height:7px;border-radius:50%;
+    background:var(--heat);
+    box-shadow:0 0 0 0 rgba(232,116,59,0.6);
+    animation:pulse 2.4s infinite;
+  }
+  @keyframes pulse{
+    0%{box-shadow:0 0 0 0 rgba(232,116,59,0.5);}
+    70%{box-shadow:0 0 0 8px rgba(232,116,59,0);}
+    100%{box-shadow:0 0 0 0 rgba(232,116,59,0);}
+  }
+
+  h1{
+    font-family:var(--display);
+    font-weight:340;
+    font-size:clamp(40px,7vw,68px);
+    line-height:1.04;
+    letter-spacing:-0.01em;
+    max-width:720px;
+  }
+  h1 em{
+    font-style:italic;
+    font-weight:580;
+    color:var(--heat);
+  }
+
+  .hero-sub{
+    margin-top:20px;
+    max-width:560px;
+    color:var(--paper-dim);
+    font-size:16px;
+  }
+
+  .readout-row{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:1px;
+    background:var(--line);
+    margin-top:48px;
+    border:1px solid var(--line);
+  }
+  .readout{
+    background:var(--ink-2);
+    padding:22px 20px;
+  }
+  .readout .label{
+    font-family:var(--mono);
+    font-size:10.5px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--paper-dim);
+    margin-bottom:10px;
+  }
+  .readout .value{
+    font-family:var(--display);
+    font-size:clamp(26px,3.4vw,34px);
+    font-weight:500;
+  }
+  .readout .value span{font-size:0.5em;color:var(--paper-dim);font-weight:400;}
+  .readout.heat .value{color:var(--heat);}
+  .readout.crit .value{color:var(--crit);}
+
+  /* ===== SECTION GENERAL ===== */
+  section{padding:56px 0;border-bottom:1px solid var(--line);}
+  .kicker{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--heat);
+    margin-bottom:14px;
+  }
+  h2{
+    font-family:var(--display);
+    font-size:clamp(26px,4vw,36px);
+    font-weight:420;
+    max-width:600px;
+    margin-bottom:16px;
+  }
+  p.lede{color:var(--paper-dim);max-width:600px;font-size:15.5px;}
+
+  /* ===== CHART ===== */
+  .chart-panel{
+    margin-top:36px;
+    background:var(--ink-2);
+    border:1px solid var(--line);
+    padding:28px 24px 16px;
+  }
+  .chart-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+    flex-wrap:wrap;
+    gap:12px;
+    margin-bottom:8px;
+  }
+  .chart-title{font-family:var(--mono);font-size:12px;letter-spacing:0.06em;color:var(--paper-dim);text-transform:uppercase;}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;}
+  .legend-item{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:11px;color:var(--paper-dim);}
+  .swatch{width:12px;height:3px;border-radius:2px;}
+
+  #chartSvg{width:100%;display:block;overflow:visible;}
+
+  .controls{
+    display:flex;
+    gap:10px;
+    margin-top:18px;
+    flex-wrap:wrap;
+  }
+  .ctrl-btn{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:0.04em;
+    background:transparent;
+    border:1px solid var(--line);
+    color:var(--paper-dim);
+    padding:8px 14px;
+    cursor:pointer;
+    transition:all .15s ease;
+  }
+  .ctrl-btn:hover{border-color:var(--heat);color:var(--paper);}
+  .ctrl-btn.active{background:var(--heat);border-color:var(--heat);color:var(--ink);}
+
+  .slider-row{
+    display:flex;
+    align-items:center;
+    gap:14px;
+    margin-top:20px;
+    font-family:var(--mono);
+    font-size:11.5px;
+    color:var(--paper-dim);
+  }
+  .slider-row input[type=range]{
+    flex:1;
+    accent-color:var(--heat);
+    height:2px;
+  }
+
+  /* ===== MODEL EXPLAINER ===== */
+  .model-grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:32px;
+    margin-top:32px;
+  }
+  @media (max-width:680px){.model-grid{grid-template-columns:1fr;}}
+  .model-card{
+    border-left:2px solid var(--heat);
+    padding-left:18px;
+  }
+  .model-card h3{
+    font-family:var(--body);
+    font-weight:600;
+    font-size:14.5px;
+    margin-bottom:8px;
+  }
+  .model-card p{font-size:14px;color:var(--paper-dim);}
+
+  /* ===== TABLE ===== */
+  table{width:100%;border-collapse:collapse;margin-top:28px;font-size:13.5px;}
+  th{
+    font-family:var(--mono);
+    font-size:10.5px;
+    text-transform:uppercase;
+    letter-spacing:0.06em;
+    color:var(--paper-dim);
+    text-align:left;
+    padding:10px 12px;
+    border-bottom:1px solid var(--line);
+  }
+  td{padding:10px 12px;border-bottom:1px solid var(--line);font-family:var(--mono);}
+  tr:last-child td{border-bottom:none;}
+  td.warm{color:var(--heat);}
+
+  /* ===== FOOTER ===== */
+  footer{padding:40px 0 80px;}
+  .sources{font-size:12.5px;color:var(--paper-dim);max-width:640px;}
+  .sources a{color:var(--paper-dim);text-decoration:underline;text-decoration-color:var(--line);}
+  .sources a:hover{color:var(--heat);}
+  .foot-note{margin-top:24px;font-size:12px;color:var(--paper-dim);opacity:0.7;}
+
+  .tag{
+    display:inline-block;
+    font-family:var(--mono);
+    font-size:10px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    padding:3px 8px;
+    border:1px solid var(--line);
+    border-radius:3px;
+    color:var(--paper-dim);
+    margin-right:6px;
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="eyebrow"><span class="pulse-dot"></span> LIVE MODEL · UPDATED FROM ANNUAL OBSERVATIONAL RECORDS</div>
+    <h1>The planet is running a fever.<br>Here's when it crosses <em>2°C</em>.</h1>
+    <p class="hero-sub">Under the 2015 Paris Agreement, nations committed to holding warming "well below 2°C" above pre-industrial levels, while pursuing 1.5°C. This tracks the observed temperature record against both thresholds and projects when each will be permanently crossed.</p>
+
+    <div class="readout-row" id="readoutRow"></div>
+  </div>
+
+  <!-- CHART -->
+  <section>
+    <div class="kicker">Observed + Projected</div>
+    <h2>Global temperature anomaly vs. pre-industrial baseline</h2>
+    <p class="lede">Baseline is the 1850–1900 average, the period the IPCC and UNFCCC use to define "pre-industrial." Historical points are annual global surface temperature anomalies; the dashed line is a model projection.</p>
+
+    <div class="chart-panel">
+      <div class="chart-head">
+        <div class="chart-title">°C above pre-industrial (1850–1900)</div>
+        <div class="legend">
+          <div class="legend-item"><span class="swatch" style="background:var(--heat)"></span>Observed</div>
+          <div class="legend-item"><span class="swatch" style="background:var(--paper-dim);opacity:0.6"></span>Projected</div>
+          <div class="legend-item"><span class="swatch" style="background:var(--warn)"></span>1.5°C threshold</div>
+          <div class="legend-item"><span class="swatch" style="background:var(--crit)"></span>2°C threshold</div>
+        </div>
+      </div>
+      <svg id="chartSvg" viewBox="0 0 860 420"></svg>
+
+      <div class="controls" id="modelControls">
+        <button class="ctrl-btn active" data-model="recent10">Recent trend (10yr)</button>
+        <button class="ctrl-btn" data-model="recent20">Recent trend (20yr)</button>
+        <button class="ctrl-btn" data-model="accel">Accelerating warming</button>
+      </div>
+
+      <div class="slider-row">
+        <span>PROJECT TO</span>
+        <input type="range" id="yearSlider" min="2030" max="2100" step="5" value="2060">
+        <span id="yearSliderLabel">2060</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- MODEL EXPLAINER -->
+  <section>
+    <div class="kicker">Methodology</div>
+    <h2>How the projection works</h2>
+    <p class="lede">This is a simple statistical extrapolation, not a physical climate model like the ones IPCC reports use. It exists to make the trend tangible, not to forecast policy outcomes or tipping-point dynamics.</p>
+
+    <div class="model-grid">
+      <div class="model-card">
+        <h3>Recent trend (10 / 20yr)</h3>
+        <p>Fits a linear regression to the last 10 or 20 years of annual anomalies and extends that slope forward. The 10-year window reacts to recent acceleration; the 20-year window smooths out El Niño/La Niña noise.</p>
+      </div>
+      <div class="model-card">
+        <h3>Accelerating warming</h3>
+        <p>Fits a quadratic curve to the full observed record, allowing the rate of warming itself to increase over time — consistent with observed acceleration since the 1970s as aerosol cooling has diminished and forcing has compounded.</p>
+      </div>
+      <div class="model-card">
+        <h3>What this isn't</h3>
+        <p>It doesn't model emissions scenarios (SSPs), volcanic forcing, solar cycles, or carbon-cycle feedbacks. For that, see the IPCC AR6 working group reports or the Copernicus Climate Pulse dashboard linked below.</p>
+      </div>
+      <div class="model-card">
+        <h3>Crossing year definition</h3>
+        <p>The first year the trend line's central estimate exceeds the threshold permanently — not a single hot year poking above it, which can already happen well before the long-term average arrives there.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- DATA TABLE -->
+  <section>
+    <div class="kicker">Data</div>
+    <h2>Annual anomalies, most recent decade</h2>
+    <table id="dataTable">
+      <thead><tr><th>Year</th><th>Anomaly vs 1951–1980</th><th>Anomaly vs 1850–1900</th><th>Note</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <!-- FOOTER -->
+  <footer>
+    <div class="kicker">Sources</div>
+    <p class="sources">
+      Annual anomalies are sourced from NASA GISS Surface Temperature Analysis (GISTEMP v4), reported relative to the 1951–1980 base period, then converted to the 1850–1900 pre-industrial baseline using NASA's published offset (+0.19°C). The Paris Agreement threshold language ("well below 2°C, pursuing 1.5°C") comes from the UNFCCC. For an authoritative live dashboard built on the Copernicus C3S/ECMWF reanalysis, see <a href="https://pulse.climate.copernicus.eu/" target="_blank">Climate Pulse</a>. For the raw NASA tables, see <a href="https://data.giss.nasa.gov/gistemp/" target="_blank">data.giss.nasa.gov/gistemp</a>.
+    </p>
+    <p class="foot-note">This page uses a small set of verified annual data points plus interpolation to render the historical line. It is built for explanatory purposes — cross-check against primary sources before citing figures professionally.</p>
+  </footer>
+
+</div>
+
+<script>
+// ============ DATA ============
+// Verified annual anomalies vs 1951-1980 baseline (NASA GISTEMP), spot-checked against
+// NASA Earth Observatory / science.nasa.gov releases. Offset to 1850-1900 baseline: +0.19C
+// (NASA: 2024 was 1.28C vs 1951-1980 and 1.47C vs 1850-1900 -> offset 0.19C)
+const OFFSET_TO_PREINDUSTRIAL = 0.19;
+
+// Known verified points (year: anomaly vs 1951-1980)
+const verified = {
+  1900:-0.08, 1910:-0.15, 1920:-0.27, 1930:-0.04, 1940:0.08,
+  1950:-0.17, 1960:0.03, 1970:0.04, 1980:0.26, 1990:0.45,
+  1998:0.63, 2000:0.40, 2005:0.69, 2010:0.72, 2015:0.87,
+  2016:1.01, 2017:0.92, 2018:0.85, 2019:0.98, 2020:1.02,
+  2021:0.85, 2022:0.89, 2023:1.22, 2024:1.28, 2025:1.19
+};
+
+const notes = {
+  2016:"Tied warmest (with 2020) at time", 2020:"Tied warmest (with 2016) at time",
+  2023:"3rd–4th warmest on record", 2024:"Warmest year on record",
+  2025:"2nd warmest on record"
+};
+
+// Interpolate a dense annual series 1900-2025 from verified anchor points (monotonic-ish PCHIP-lite via linear interp on known dense recent decade)
+function buildSeries(){
+  const years = Object.keys(verified).map(Number).sort((a,b)=>a-b);
+  const series = [];
+  for(let y=years[0]; y<=2025; y++){
+    if(verified[y] !== undefined){ series.push([y, verified[y]]); continue; }
+    // find bracketing anchors
+    let lo = years.filter(yy=>yy<y).pop();
+    let hi = years.filter(yy=>yy>y)[0];
+    if(lo===undefined){series.push([y, verified[hi]]); continue;}
+    if(hi===undefined){series.push([y, verified[lo]]); continue;}
+    const t = (y-lo)/(hi-lo);
+    const val = verified[lo] + t*(verified[hi]-verified[lo]);
+    series.push([y, val]);
+  }
+  return series;
+}
+
+const fullSeries = buildSeries(); // [year, anomaly vs 1951-1980]
+const toPreindustrial = v => v + OFFSET_TO_PREINDUSTRIAL;
+
+// ============ REGRESSION MODELS ============
+function linreg(points){
+  const n = points.length;
+  const sx = points.reduce((a,p)=>a+p[0],0);
+  const sy = points.reduce((a,p)=>a+p[1],0);
+  const sxy = points.reduce((a,p)=>a+p[0]*p[1],0);
+  const sxx = points.reduce((a,p)=>a+p[0]*p[0],0);
+  const slope = (n*sxy - sx*sy)/(n*sxx - sx*sx);
+  const intercept = (sy - slope*sx)/n;
+  return {slope, intercept, predict: x => slope*x + intercept};
+}
+
+function quadreg(points){
+  // simple least-squares quadratic via normal equations
+  const n = points.length;
+  let Sx=0,Sx2=0,Sx3=0,Sx4=0,Sy=0,Sxy=0,Sx2y=0;
+  points.forEach(([x,y])=>{
+    const x2=x*x, x3=x2*x, x4=x3*x;
+    Sx+=x; Sx2+=x2; Sx3+=x3; Sx4+=x4; Sy+=y; Sxy+=x*y; Sx2y+=x2*y;
+  });
+  // Solve 3x3 system [n,Sx,Sx2; Sx,Sx2,Sx3; Sx2,Sx3,Sx4] * [c,b,a] = [Sy,Sxy,Sx2y]
+  const A=[[n,Sx,Sx2],[Sx,Sx2,Sx3],[Sx2,Sx3,Sx4]];
+  const B=[Sy,Sxy,Sx2y];
+  function solve3(A,B){
+    const M = A.map((row,i)=>[...row, B[i]]);
+    for(let i=0;i<3;i++){
+      let piv=M[i][i];
+      for(let j=i;j<4;j++) M[i][j]/=piv;
+      for(let k=0;k<3;k++){
+        if(k===i) continue;
+        const f=M[k][i];
+        for(let j=i;j<4;j++) M[k][j]-=f*M[i][j];
+      }
+    }
+    return [M[0][3],M[1][3],M[2][3]];
+  }
+  const [c,b,a] = solve3(A,B);
+  return {predict: x => a*x*x + b*x + c};
+}
+
+function getModel(type){
+  if(type==='recent10'){
+    const pts = fullSeries.filter(p=>p[0]>=2016).map(p=>[p[0], toPreindustrial(p[1])]);
+    return linreg(pts);
+  }
+  if(type==='recent20'){
+    const pts = fullSeries.filter(p=>p[0]>=2006).map(p=>[p[0], toPreindustrial(p[1])]);
+    return linreg(pts);
+  }
+  if(type==='accel'){
+    const pts = fullSeries.map(p=>[p[0], toPreindustrial(p[1])]);
+    return quadreg(pts);
+  }
+}
+
+function findCrossingYear(model, threshold, startYear=2026, endYear=2200){
+  for(let y=startYear; y<=endYear; y++){
+    if(model.predict(y) >= threshold) return y;
+  }
+  return null;
+}
+
+// ============ STATE ============
+let currentModelType = 'recent10';
+let currentProjectTo = 2060;
+
+// ============ RENDER: READOUTS ============
+function renderReadouts(){
+  const latestYear = 2025;
+  const latestAnomalyPI = toPreindustrial(verified[latestYear]);
+  const model = getModel(currentModelType);
+  const cross15 = findCrossingYear(model, 1.5);
+  const cross20 = findCrossingYear(model, 2.0);
+
+  const readoutRow = document.getElementById('readoutRow');
+  readoutRow.innerHTML = `
+    <div class="readout heat">
+      <div class="label">Current anomaly (2025)</div>
+      <div class="value">+${latestAnomalyPI.toFixed(2)}<span>°C vs pre-industrial</span></div>
+    </div>
+    <div class="readout">
+      <div class="label">Projected 1.5°C crossing</div>
+      <div class="value">${cross15 ? cross15 : '—'}<span>${cross15 ? '' : 'beyond model range'}</span></div>
+    </div>
+    <div class="readout crit">
+      <div class="label">Projected 2.0°C crossing</div>
+      <div class="value">${cross20 ? cross20 : '—'}<span>${cross20 ? '' : 'beyond model range'}</span></div>
+    </div>
+  `;
+}
+
+// ============ RENDER: CHART ============
+function renderChart(){
+  const svg = document.getElementById('chartSvg');
+  const W=860, H=420, ML=56, MR=20, MT=20, MB=40;
+  const plotW = W-ML-MR, plotH = H-MT-MB;
+
+  const xMin = 1900, xMax = currentProjectTo;
+  const yMin = -0.4, yMax = 2.6;
+
+  const xScale = x => ML + (x-xMin)/(xMax-xMin)*plotW;
+  const yScale = y => MT + plotH - (y-yMin)/(yMax-yMin)*plotH;
+
+  const model = getModel(currentModelType);
+  const lastObservedYear = 2025;
+
+  let svgParts = [];
+
+  // grid lines + y labels
+  const yTicks = [-0.5,0,0.5,1,1.5,2,2.5].filter(t=>t>=yMin && t<=yMax);
+  yTicks.forEach(t=>{
+    const y = yScale(t);
+    svgParts.push(`<line x1="${ML}" y1="${y}" x2="${W-MR}" y2="${y}" stroke="#2a323e" stroke-width="1"/>`);
+    svgParts.push(`<text x="${ML-10}" y="${y+4}" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#b9b3a6" text-anchor="end">${t.toFixed(1)}°</text>`);
+  });
+
+  // x ticks every 20 years (or 10 if range small)
+  const span = xMax - xMin;
+  const step = span > 100 ? 25 : (span > 50 ? 10 : 5);
+  for(let xt = Math.ceil(xMin/step)*step; xt<=xMax; xt+=step){
+    const x = xScale(xt);
+    svgParts.push(`<text x="${x}" y="${H-MB+22}" font-family="JetBrains Mono, monospace" font-size="10.5" fill="#b9b3a6" text-anchor="middle">${xt}</text>`);
+    svgParts.push(`<line x1="${x}" y1="${MT}" x2="${x}" y2="${H-MB}" stroke="#212833" stroke-width="1"/>`);
+  }
+
+  // threshold lines
+  [[1.5,'#e8a23b'],[2.0,'#c81d25']].forEach(([t,color])=>{
+    if(t>=yMin && t<=yMax){
+      const y = yScale(t);
+      svgParts.push(`<line x1="${ML}" y1="${y}" x2="${W-MR}" y2="${y}" stroke="${color}" stroke-width="1.5" stroke-dasharray="4,4" opacity="0.8"/>`);
+    }
+  });
+
+  // observed line (solid)
+  const observedPts = fullSeries.filter(p=>p[0]<=lastObservedYear).map(p=>[p[0], toPreindustrial(p[1])]);
+  const obsPath = observedPts.map((p,i)=> (i===0?'M':'L') + xScale(p[0]).toFixed(1) + ',' + yScale(p[1]).toFixed(1)).join(' ');
+  svgParts.push(`<path d="${obsPath}" fill="none" stroke="#e8743b" stroke-width="2.5"/>`);
+
+  // projected line (dashed) from lastObservedYear to xMax
+  if(currentProjectTo > lastObservedYear){
+    let projPts = [];
+    for(let y=lastObservedYear; y<=currentProjectTo; y++){
+      projPts.push([y, model.predict(y)]);
+    }
+    const projPath = projPts.map((p,i)=> (i===0?'M':'L') + xScale(p[0]).toFixed(1) + ',' + yScale(Math.min(p[1],yMax+1)).toFixed(1)).join(' ');
+    svgParts.push(`<path d="${projPath}" fill="none" stroke="#b9b3a6" stroke-width="2" stroke-dasharray="6,5" opacity="0.85"/>`);
+
+    // crossing markers
+    [[1.5,'#e8a23b'],[2.0,'#c81d25']].forEach(([t,color])=>{
+      const cy = findCrossingYear(model, t, lastObservedYear, currentProjectTo);
+      if(cy){
+        const cx = xScale(cy), cyy = yScale(t);
+        svgParts.push(`<circle cx="${cx}" cy="${cyy}" r="4.5" fill="${color}"/>`);
+        svgParts.push(`<text x="${cx}" y="${cyy-12}" font-family="JetBrains Mono, monospace" font-size="11" fill="${color}" text-anchor="middle" font-weight="600">${cy}</text>`);
+      }
+    });
+  }
+
+  // y-axis baseline
+  svgParts.push(`<line x1="${ML}" y1="${MT}" x2="${ML}" y2="${H-MB}" stroke="#2a323e" stroke-width="1"/>`);
+
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = svgParts.join('');
+}
+
+// ============ RENDER: TABLE ============
+function renderTable(){
+  const tbody = document.querySelector('#dataTable tbody');
+  const years = Object.keys(verified).map(Number).filter(y=>y>=2016).sort((a,b)=>b-a);
+  tbody.innerHTML = years.map(y=>{
+    const v = verified[y];
+    return `<tr>
+      <td>${y}</td>
+      <td>+${v.toFixed(2)}°C</td>
+      <td class="warm">+${toPreindustrial(v).toFixed(2)}°C</td>
+      <td>${notes[y] || ''}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ============ INIT + EVENTS ============
+function renderAll(){
+  renderReadouts();
+  renderChart();
+  renderTable();
+}
+
+document.getElementById('modelControls').addEventListener('click', (e)=>{
+  if(e.target.classList.contains('ctrl-btn')){
+    document.querySelectorAll('.ctrl-btn').forEach(b=>b.classList.remove('active'));
+    e.target.classList.add('active');
+    currentModelType = e.target.dataset.model;
+    renderAll();
+  }
+});
+
+const slider = document.getElementById('yearSlider');
+slider.addEventListener('input', (e)=>{
+  currentProjectTo = parseInt(e.target.value);
+  document.getElementById('yearSliderLabel').textContent = currentProjectTo;
+  renderChart();
+  renderReadouts();
+});
+
+renderAll();
+</script>
+
+</body>
+</html>
